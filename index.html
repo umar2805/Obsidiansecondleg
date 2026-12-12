@@ -526,7 +526,21 @@ body.a-role .tab.on b{background:var(--admin)}
 .setup code{background:var(--sheet-2);padding:2px 6px;border-radius:5px;font-size:13px}
 
 /* ───── fieldwork: form beside your leads ───── */
-body.f-role .wrap,body.prof-open .wrap{max-width:1200px}
+body.split-on .wrap,body.prof-open .wrap{max-width:1200px}
+/* Second Leg's left panel: the next venue to ring, and today's numbers */
+.next-name{font-size:18px;font-weight:700;letter-spacing:-.02em;line-height:1.25;margin-top:4px}
+.next-where{font-size:13px;color:var(--ink-2);margin-top:3px}
+.next-tel{display:inline-flex;align-items:center;gap:8px;margin:14px 0 6px;font-family:var(--mono);
+  font-size:15px;font-weight:600;padding:9px 14px;border-radius:9px;background:var(--sheet-2);border:1px solid var(--line)}
+.next-meta{font-size:12px;color:var(--ink-3);margin:6px 0 16px}
+.next-meta b{color:var(--ink-2);font-weight:600}
+.next-empty{color:var(--ink-2);font-size:13.5px;padding:8px 0 4px}
+.today{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.today h3{margin:0 0 10px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.today-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.today-grid div{background:var(--sheet-2);border-radius:10px;padding:10px 12px}
+.today-grid b{display:block;font-size:22px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
+.today-grid small{font-size:11.5px;color:var(--ink-2)}
 #fPhone{font-family:var(--mono)}
 button.who.go{cursor:pointer;transition:background .12s}
 button.who.go:hover{background:var(--line)}
@@ -981,6 +995,7 @@ function enter(){
   document.body.classList.toggle('c-role', me.role === 'closer');
   document.body.classList.toggle('a-role', me.role === 'admin');
   document.body.classList.toggle('f-role', finder);
+  document.body.classList.toggle('split-on', me.role !== 'admin');
   document.body.classList.remove('prof-open');
   $('mark').innerHTML = `Relay <i>${ {finder:'Fieldwork', closer:'Second Leg', admin:'Admin'}[me.role] }</i>`;
 
@@ -997,12 +1012,14 @@ function enter(){
     who.onclick = null;
   }
 
-  // Fieldwork gets the form beside its list; everyone else keeps the single column.
-  if(finder) $('listHead').append($('tabs'), $('find'));
-  else       $('barRow').append($('tabs'), $('find'));
-  $('barRow').classList.toggle('hidden', finder);
-  $('panel').classList.toggle('hidden', finder);
-  $('split').classList.toggle('hidden', !finder);
+  // Fieldwork and Second Leg get a left panel beside the list (the add form,
+  // or the next venue to ring); the owner keeps the single column.
+  const split = me.role !== 'admin';
+  if(split) $('listHead').append($('tabs'), $('find'));
+  else      $('barRow').append($('tabs'), $('find'));
+  $('barRow').classList.toggle('hidden', split);
+  $('panel').classList.toggle('hidden', split);
+  $('split').classList.toggle('hidden', !split);
   $('headline').classList.remove('hidden');
   $('profileView').classList.add('hidden');
 
@@ -1231,6 +1248,39 @@ function draw(){
   drawHeadline();
   drawTabs();
   drawPanel();
+  if(me.role === 'closer') drawNextUp();
+}
+
+// Second Leg's left panel: the venue that has waited longest, one click to
+// claim it, and a quick look at today.
+function drawNextUp(){
+  const slot = $('addSlot');
+  if(!ready){ slot.innerHTML = `<div class="card">${skeleton(1)}</div>`; return; }
+  const next = pool().slice().sort((a,b) => ms(a.addedAt) - ms(b.addedAt))[0];
+  const mine = mineC();
+  const claimedToday = mine.filter(l => isToday(l.claimedAt)).length;
+  const callBacks = mine.filter(l => l.status === 'call_back').length;
+  const soldToday = mine.filter(l => l.status === 'sold' && isToday(l.updatedAt)).length;
+  slot.innerHTML = `<div class="card">
+    <h2>Next up</h2>
+    <p class="note">The venue that\u2019s been waiting longest.</p>
+    ${next ? `
+      <div class="next-name">${esc(next.venue)}</div>
+      ${next.address ? `<div class="next-where">${esc(next.address)}</div>` : ''}
+      <div class="next-tel">${esc(next.phone)}</div>
+      <div class="next-meta">Found by ${tag(next.addedByName)} \u00b7 added ${ago(next.addedAt)}</div>
+      <button class="btn c wide" data-act="claim" data-id="${next.id}">Claim and call</button>`
+    : `<div class="next-empty">Nothing waiting. New venues land here the moment fieldwork adds them.</div>`}
+    <div class="today">
+      <h3>Today</h3>
+      <div class="today-grid">
+        <div><b>${claimedToday}</b><small>Claimed</small></div>
+        <div><b>${callBacks}</b><small>Call backs</small></div>
+        <div><b style="color:var(--closer)">${soldToday}</b><small>Sold</small></div>
+      </div>
+    </div>
+  </div>`;
+  wireCards(slot);
 }
 
 function drawHeadline(){
@@ -1303,7 +1353,7 @@ function drawTabs(){
   const defs = me.role === 'admin'
     ? [['board','Everything',leads.length],['people','People',null],['stale','Needs a look',stale().length]]
     : me.role === 'closer'
-      ? [['pool','The pile',pool().length],['mine','My leads',mineC().length]]
+      ? [['pool','The pile',pool().length],['mine','Claimed by me',mineC().length]]
       : (() => { const f = finderSets(); return [['all','All',f.all.length],['new','On the pile',f.new.length],['picked','Picked up',f.picked.length],['sold','Sold',f.sold.length]]; })();
   $('tabs').innerHTML = defs.map(([k,label,n]) =>
     `<button class="tab ${tab===k?'on':''}" data-t="${k}">${label}${n===null?'':`<b>${ready?n:'–'}</b>`}</button>`
@@ -1403,7 +1453,7 @@ function renderFinderList(){
 
 function renderPanel(){
   if(me && me.role === 'finder'){ renderFinderList(); return; }
-  const p = $('panel');
+  const p = me && me.role === 'closer' ? $('listSlot') : $('panel');
 
   if(tab === 'add'){ p.innerHTML = addForm(); wireAddForm(); return; }
   if(!ready){ p.innerHTML = skeleton(); return; }
@@ -1733,9 +1783,10 @@ function closeProfile(){
   document.body.classList.remove('prof-open');
   $('profileView').classList.add('hidden');
   $('headline').classList.remove('hidden');
-  $('split').classList.toggle('hidden', !finder);
-  $('barRow').classList.toggle('hidden', finder);
-  $('panel').classList.toggle('hidden', finder);
+  const split = me.role !== 'admin';
+  $('split').classList.toggle('hidden', !split);
+  $('barRow').classList.toggle('hidden', split);
+  $('panel').classList.toggle('hidden', split);
   draw();
   const v = $('fVenue'); if(v) v.focus();
 }
