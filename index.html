@@ -40,8 +40,8 @@
   --finder-wash:#E9E0D0;
   --closer:#2F6B3A;
   --closer-wash:#E1EEDF;
-  --admin:#6B3FA0;
-  --admin-wash:#F0EAF8;
+  --admin:#8A6420;
+  --admin-wash:#F1E4C8;
 
   --amber:#8A5A06;
   --amber-wash:#F7EFE0;
@@ -71,7 +71,7 @@ body::before{
   background:radial-gradient(90% 60% at 50% -10%, rgba(200,150,62,.07), transparent 70%);
 }
 body.c-role::before{background:radial-gradient(90% 60% at 50% -10%, rgba(12,100,70,.05), transparent 70%);}
-body.a-role::before{background:radial-gradient(90% 60% at 50% -10%, rgba(107,63,160,.05), transparent 70%);}
+body.a-role::before{background:radial-gradient(90% 60% at 50% -10%, rgba(200,150,62,.08), transparent 70%);}
 
 .bar{
   position:sticky;top:0;z-index:40;
@@ -527,6 +527,17 @@ body.a-role .tab.on b{background:var(--admin)}
 
 /* ───── fieldwork: form beside your leads ───── */
 body.split-on .wrap,body.prof-open .wrap{max-width:1200px}
+.today-grid.five{grid-template-columns:repeat(3,minmax(0,1fr))}
+.team{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.team h3{margin:0 0 6px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.team-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.team-row:last-child{border-bottom:none}
+.team-row span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team-row b{font-weight:700;letter-spacing:.03em}
+.team-row small{flex:none;color:var(--ink-2);font-size:12.5px}
+.prow .pid b{display:inline;font-size:13.5px;font-weight:700}
+.pname{display:block;font-style:normal;font-size:12.5px;font-weight:500;letter-spacing:0;color:var(--ink-2);margin-top:2px}
+.team-empty{font-size:13px;color:var(--ink-2);padding:6px 0}
 /* Second Leg's left panel: the next venue to ring, and today's numbers */
 .next-name{font-size:18px;font-weight:700;letter-spacing:-.02em;line-height:1.25;margin-top:4px}
 .next-where{font-size:13px;color:var(--ink-2);margin-top:3px}
@@ -540,7 +551,7 @@ body.split-on .wrap,body.prof-open .wrap{max-width:1200px}
 .today-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .today-grid div{background:var(--sheet-2);border-radius:10px;padding:10px 12px}
 .today-grid b{display:block;font-size:22px;font-weight:700;letter-spacing:-.03em;line-height:1.1}
-.today-grid small{font-size:11.5px;color:var(--ink-2)}
+.today-grid small{display:block;font-size:11.5px;line-height:1.3;color:var(--ink-2);margin-top:2px}
 #fPhone{font-family:var(--mono)}
 button.who.go{cursor:pointer;transition:background .12s}
 button.who.go:hover{background:var(--line)}
@@ -995,12 +1006,12 @@ function enter(){
   document.body.classList.toggle('c-role', me.role === 'closer');
   document.body.classList.toggle('a-role', me.role === 'admin');
   document.body.classList.toggle('f-role', finder);
-  document.body.classList.toggle('split-on', me.role !== 'admin');
+  document.body.classList.add('split-on');
   document.body.classList.remove('prof-open');
   $('mark').innerHTML = `Relay <i>${ {finder:'Fieldwork', closer:'Second Leg', admin:'Admin'}[me.role] }</i>`;
 
   const who = $('who');
-  if(me.role !== 'admin'){
+  if(true){
     who.classList.add('go');
     who.setAttribute('aria-label', 'Visit your profile');
     paintChip();
@@ -1014,7 +1025,7 @@ function enter(){
 
   // Fieldwork and Second Leg get a left panel beside the list (the add form,
   // or the next venue to ring); the owner keeps the single column.
-  const split = me.role !== 'admin';
+  const split = true;
   if(split) $('listHead').append($('tabs'), $('find'));
   else      $('barRow').append($('tabs'), $('find'));
   $('barRow').classList.toggle('hidden', split);
@@ -1030,7 +1041,7 @@ function enter(){
     $('addSlot').innerHTML = addForm();
     wireAddForm();
   }
-  if(me.role !== 'admin') loadProfile();
+  loadProfile();
   draw();
 }
 
@@ -1074,7 +1085,7 @@ function watch(name, q){
 function listen(){
   stop();
   ready = false;
-  if(!fbReady){ $('panel').innerHTML = skeleton(); return; }   // resumes on fb-ready
+  if(!fbReady){ $('listSlot').innerHTML = skeleton(); return; }   // resumes on fb-ready
 
   if(me.role === 'admin'){
     unsub = [ watch('all', FB.query(leadsCol,
@@ -1100,7 +1111,7 @@ function listenNames(){
     const m = {};
     snap.docs.forEach(d => { const v = d.data(); if(v && v.name) m[d.id.toUpperCase()] = v.name; });
     NAMES = m;
-    if(me && me.role !== 'admin') paintChip();
+    if(me) paintChip();
     else if(me) $('who').innerHTML = `<span class="dot"></span><b>${esc(plain(me.name))}</b>`;
     draw();
   }, e => console.error('names', e));   // without the rule, IDs simply show alone
@@ -1249,6 +1260,39 @@ function draw(){
   drawTabs();
   drawPanel();
   if(me.role === 'closer') drawNextUp();
+  else if(me.role === 'admin') drawAdminSide();
+}
+
+// The owner's left panel: today's numbers and the team at a glance.
+function drawAdminSide(){
+  const slot = $('addSlot');
+  if(!ready){ slot.innerHTML = `<div class="card">${skeleton(1)}</div>`; return; }
+  const by = k => leads.filter(l => l.status === k).length;
+  const addedToday = leads.filter(l => isToday(l.addedAt)).length;
+  const workedToday = leads.filter(l => l.status !== 'new' && isToday(l.updatedAt)).length;
+  const rows = people();
+  const fw = rows.filter(r => r.id.startsWith('FW')), sl = rows.filter(r => r.id.startsWith('SL'));
+  const row = (r, txt) => `<div class="team-row"><span>${tag(r.id)}</span><small>${txt}</small></div>`;
+  slot.innerHTML = `<div class="card">
+    <h2>At a glance</h2>
+    <p class="note">Today\u2019s activity, and where every lead stands.</p>
+    <div class="today-grid five">
+      <div><b>${addedToday}</b><small>Added today</small></div>
+      <div><b>${workedToday}</b><small>Worked today</small></div>
+      <div><b style="color:var(--amber)">${by('call_back')}</b><small>Call backs</small></div>
+      <div><b style="color:var(--closer)">${by('interested')}</b><small>Interested</small></div>
+      <div><b style="color:var(--red)">${by('declined')}</b><small>Declined</small></div>
+      <div><b style="color:var(--closer)">${by('sold')}</b><small>Sold</small></div>
+    </div>
+    <div class="team">
+      <h3>Fieldwork</h3>
+      ${fw.length ? fw.map(r => row(r, `${r.added} added · ${r.soldFrom || 0} sold`)).join('') : '<div class="team-empty">No venues added yet.</div>'}
+    </div>
+    <div class="team">
+      <h3>Second Leg</h3>
+      ${sl.length ? sl.map(r => row(r, `${r.holding} holding · ${r.sold} sold`)).join('') : '<div class="team-empty">No leads claimed yet.</div>'}
+    </div>
+  </div>`;
 }
 
 // Second Leg's left panel: the venue that has waited longest, one click to
@@ -1289,8 +1333,6 @@ function drawHeadline(){
 
   if(me.role === 'admin'){
     const by = k => leads.filter(l => l.status === k).length;
-    const today = leads.filter(l => isToday(l.addedAt)).length;
-    const calledToday = leads.filter(l => l.status !== 'new' && isToday(l.updatedAt)).length;
     const oldest = leads.filter(l => l.status === 'new').map(l => ms(l.addedAt)).filter(Boolean).sort()[0];
     h.innerHTML = `<div class="page-head">
       <div class="page-title">
@@ -1306,13 +1348,7 @@ function drawHeadline(){
         <div class="stat"><b>${num(by('sold'))}</b><small>Sold</small></div>
       </div>
     </div>
-    <div class="admin-strip">
-      <span><b>${num(today)}</b> added today</span>
-      <span><b>${num(calledToday)}</b> worked today</span>
-      <span><b>${num(by('call_back'))}</b> to call back</span>
-      <span><b>${num(by('interested'))}</b> interested</span>
-      <span><b>${num(by('declined'))}</b> declined</span>
-    </div>`;
+`;
     return;
   }
 
@@ -1383,7 +1419,7 @@ function peoplePanel(){
 
   const fwBody = fw.map(r => `
     <div class="prow">
-      <span class="pid">${tag(r.id)}</span>
+      <span class="pid"><b>${esc(r.id)}</b>${nameOf(r.id) ? `<em class="pname">${esc(nameOf(r.id))}</em>` : ''}</span>
       <span><b>${r.added}</b><small>Added</small></span>
       <span><b>${r.pickedUp}</b><small>Picked up</small></span>
       <span><b>${r.soldFrom || 0}</b><small>Sold</small></span>
@@ -1392,7 +1428,7 @@ function peoplePanel(){
 
   const slBody = sl.map(r => `
     <div class="prow">
-      <span class="pid">${tag(r.id)}</span>
+      <span class="pid"><b>${esc(r.id)}</b>${nameOf(r.id) ? `<em class="pname">${esc(nameOf(r.id))}</em>` : ''}</span>
       <span><b>${r.claimed}</b><small>Claimed</small></span>
       <span><b>${r.holding}</b><small>Holding</small></span>
       <span><b>${r.sold}</b><small>Sold</small></span>
@@ -1453,7 +1489,7 @@ function renderFinderList(){
 
 function renderPanel(){
   if(me && me.role === 'finder'){ renderFinderList(); return; }
-  const p = me && me.role === 'closer' ? $('listSlot') : $('panel');
+  const p = $('listSlot');
 
   if(tab === 'add'){ p.innerHTML = addForm(); wireAddForm(); return; }
   if(!ready){ p.innerHTML = skeleton(); return; }
@@ -1516,16 +1552,16 @@ function addForm(){
     <div class="pair">
       <div class="field">
         <label class="lab" for="fVenue">Venue name</label>
-        <input type="text" id="fVenue" placeholder="e.g. Cantina do Tejo" autocomplete="off">
+        <input type="text" id="fVenue" placeholder="e.g. The Corner Café" autocomplete="off">
       </div>
       <div class="field">
         <label class="lab" for="fPhone">Phone number</label>
-        <input type="tel" id="fPhone" placeholder="+351 912 345 678" autocomplete="off">
+        <input type="tel" id="fPhone" placeholder="+91 98765 43210" autocomplete="off">
       </div>
     </div>
     <div class="field">
       <label class="lab" for="fAddr">Address <span class="opt">\u2014 optional</span></label>
-      <input type="text" id="fAddr" placeholder="Street, area" autocomplete="off">
+      <input type="text" id="fAddr" placeholder="Street, Area" autocomplete="off">
     </div>
     <p class="err hidden" id="fErr"></p>
     <button class="btn f wide" id="fSave">Add to the pile</button>
@@ -1778,12 +1814,12 @@ function openProfile(first){
 
 function closeProfile(){
   const finder = me.role === 'finder';
-  tab = finder ? 'all' : 'pool';
+  tab = finder ? 'all' : me.role === 'admin' ? 'board' : 'pool';
   profileFirst = false;
   document.body.classList.remove('prof-open');
   $('profileView').classList.add('hidden');
   $('headline').classList.remove('hidden');
-  const split = me.role !== 'admin';
+  const split = true;
   $('split').classList.toggle('hidden', !split);
   $('barRow').classList.toggle('hidden', split);
   $('panel').classList.toggle('hidden', split);
@@ -1854,7 +1890,7 @@ function wirePhoto(){
 
 // The header chip shows your photo once you've added one.
 function paintChip(){
-  if(!me || me.role === 'admin') return;
+  if(!me) return;
   const pic = profile && profile.photo;
   $('who').innerHTML = (pic ? `<img class="pic" src="${esc(pic)}" alt="">` : `<span class="dot"></span>`)
     + `<b>${esc(plain(me.name))}</b><span class="sep"></span><span class="go-t">Visit profile</span>`;
@@ -1868,6 +1904,23 @@ function perfHtml(){
       <h2>Performance</h2>
       <div class="tabs">${per.map(([k,l]) => `<button class="tab ${profPeriod===k?'on':''}" data-p="${k}">${l}</button>`).join('')}</div>
     </div>`;
+
+  if(me.role === 'admin'){
+    const my = leads.filter(l => !cut || ms(l.addedAt) >= cut);
+    const total = my.length;
+    const picked = my.filter(l => l.status !== 'new').length;
+    const sold = my.filter(l => l.status === 'sold').length;
+    const waiting = my.filter(l => l.status === 'new').length;
+    const pct = n => total ? Math.round(n / total * 100) : 0;
+    return head.replace('<h2>Performance</h2>', '<h2>Team performance</h2>') + `<div class="tiles">
+      <div class="tile"><small>Leads added</small><b>${num(total)}</b></div>
+      <div class="tile"><small>Still on the pile</small><b>${num(waiting)}</b></div>
+      <div class="tile"><small><span>Pickup rate</span><span>${picked} of ${total}</span></small>
+        <b>${num(pct(picked) + '%')}</b><div class="meter"><i style="width:${pct(picked)}%;background:var(--ink)"></i></div></div>
+      <div class="tile"><small><span>Sold rate</span><span>${sold} of ${total}</span></small>
+        <b style="color:var(--closer)">${num(pct(sold) + '%')}</b><div class="meter"><i style="width:${pct(sold)}%;background:var(--closer)"></i></div></div>
+    </div>`;
+  }
 
   if(me.role === 'closer'){
     const my = mineC().filter(l => !cut || ms(l.claimedAt) >= cut);
@@ -1906,8 +1959,8 @@ function chartHtml(){
   const today = new Date(); today.setHours(0,0,0,0);
   const days = [];
   for(let i = 13; i >= 0; i--){ const d = new Date(today); d.setDate(d.getDate() - i); days.push({ d, n:0 }); }
-  const closer = me.role === 'closer';
-  (closer ? mineC() : mineF()).forEach(l => {
+  const closer = me.role === 'closer', admin = me.role === 'admin';
+  (closer ? mineC() : admin ? leads : mineF()).forEach(l => {
     const t = ms(closer ? l.claimedAt : l.addedAt); if(!t) return;
     const x = new Date(t); x.setHours(0,0,0,0);
     const idx = 13 - Math.round((today - x) / 86400000);
@@ -1917,7 +1970,7 @@ function chartHtml(){
   const label = (x, i) => i === 13 ? 'Today'
     : (i === 0 || x.d.getDate() === 1) ? x.d.toLocaleDateString(undefined, {day:'numeric', month:'short'})
     : String(x.d.getDate());
-  return `<div class="chart-top"><h2>${closer ? 'Leads claimed per day' : 'Leads added per day'}</h2><span>Last 14 days</span></div>
+  return `<div class="chart-top"><h2>${closer ? 'Leads claimed per day' : admin ? 'Team leads added per day' : 'Leads added per day'}</h2><span>Last 14 days</span></div>
     <div class="scroll-x">
       <div class="chart">${days.map((x, i) => `<div class="col"><span>${x.n || ''}</span><i class="${x.n ? (i === 13 ? 'today' : '') : 'zero'}" style="height:${x.n ? Math.round(x.n / max * 130) : 3}px"></i></div>`).join('')}</div>
       <div class="chart-x">${days.map((x, i) => `<span>${label(x, i)}</span>`).join('')}</div>
@@ -1944,12 +1997,12 @@ function renderProfile(){
   $('profileView').innerHTML = `
     <button class="back-link" id="profBack">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
-      ${me.role === 'finder' ? 'Back to your venues' : 'Back to the pile'}
+      ${me.role === 'finder' ? 'Back to your venues' : me.role === 'admin' ? 'Back to the board' : 'Back to the pile'}
     </button>
     ${done ? '' : `<div class="welcome">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7A5A1C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></svg>
       <div><b>Welcome to Relay. Fill in your details to get started.</b>
-      <p>Once you save, you can ${me.role === 'finder' ? 'start adding leads' : 'start calling'}.</p></div>
+      <p>Once you save, you can ${me.role === 'finder' ? 'start adding leads' : me.role === 'admin' ? 'see the board' : 'start calling'}.</p></div>
     </div>`}
     <div class="prof">
       <section class="card prof-card">
@@ -1959,7 +2012,7 @@ function renderProfile(){
             <span class="cam" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
           </button>
           <input type="file" id="pPhoto" accept="image/*" class="sr-only" tabindex="-1" aria-hidden="true">
-          <div><h2>Your details</h2><small><span>${esc(me.name)}</span> · ${me.role === 'finder' ? 'Fieldwork' : 'Second Leg'}</small>
+          <div><h2>Your details</h2><small><span>${esc(me.name)}</span> · ${me.role === 'finder' ? 'Fieldwork' : me.role === 'admin' ? 'Admin' : 'Second Leg'}</small>
             <div class="photo-acts">
               <button type="button" id="pPhotoBtn">${p.photo ? 'Change photo' : 'Add photo'}</button>
               ${p.photo ? '<button type="button" id="pPhotoDel">Remove</button>' : ''}
